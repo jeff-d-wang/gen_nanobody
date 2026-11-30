@@ -11,6 +11,10 @@
 \definecolor{mydarkblue}{rgb}{0,0.08,0.45}
 \usepackage[colorlinks=true,linkcolor=mydarkblue,citecolor=mydarkblue,filecolor=mydarkblue,urlcolor=mydarkblue]{hyperref}
 \usepackage{xspace}
+% Break paths and URLs only at separators, never inside a filename.
+\makeatletter
+\def\UrlBreaks{\do\/\do\_\do\-\do\.\do\:\do\?\do\&\do\=}
+\makeatother
 \usepackage{cleveref}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
@@ -80,9 +84,12 @@ hotspot residues supplied. Judged by a predictor excluded from the design
 pipeline, conditioning raises recovery of the intended epitope from 0.140 to
 0.203 while leaving every confidence score unchanged; the same predictor
 recovers 0.503 on the native complexes. Success thresholds were never calibrated,
-so no candidate was classified as a computational pass. The three tracks agree on
-one point: a score that reports how certain a model is about a structure does not
-report whether that structure is correct.
+so no candidate was classified as a computational pass. Confidence under the
+excluded predictor appears more informative about variation between targets than
+about design quality within one: its pooled correlation with epitope contact
+disappears when computed within a target, where we detect no clear ranking
+signal in a sample of this size, and under the predictor inside the pipeline it
+is absent either way.
 \end{abstract}
 
 \section{Introduction}
@@ -90,7 +97,7 @@ report whether that structure is correct.
 Nanobodies are compact antibody fragments that can recognize specific protein surfaces. Designing them against a chosen epitope could support targeted therapeutics and molecular detection. The central problem is to identify sequences that both retain the nanobody fold and form the intended binding interface.
 
 
-Sequence generation alone does not explicitly establish a binding geometry. Conversely, a plausible backbone may lack a sequence that reliably adopts it. Existing structure-based methods address these problems, but candidate selection remains uncertain: prediction confidence measures structural confidence, not experimental binding success. \href{https://www.ebi.ac.uk/training/online/courses/alphafold/inputs-and-outputs/evaluating-alphafolds-predicted-structures-using-confidence-scores/confidence-scores-in-alphafold-multimer/}{AlphaFold confidence documentation}
+Sequence generation alone does not explicitly establish a binding geometry. Conversely, a plausible backbone may lack a sequence that reliably adopts it. Existing structure-based methods address these problems, but candidate selection remains uncertain: prediction confidence measures structural confidence, not experimental binding success (as the \href{https://www.ebi.ac.uk/training/online/courses/alphafold/inputs-and-outputs/evaluating-alphafolds-predicted-structures-using-confidence-scores/confidence-scores-in-alphafold-multimer/}{AlphaFold confidence documentation} states for ipTM and pLDDT).
 
 
 We propose to implement and evaluate an epitope-directed design pipeline built on existing models. The intuition is to constrain the binding geometry first, sample compatible sequences, and then check whether predicted structures recover the intended interface. The contribution is a controlled evaluation of design and selection choices within this established approach, reported in Sections~\ref{sec:rq1} to~\ref{sec:rq3}.
@@ -109,7 +116,7 @@ Antibody-specific design & \href{https://github.com/RosettaCommons/RFantibody}{R
 \addlinespace
 Inverse folding & \href{https://github.com/dauparas/ProteinMPNN}{ProteinMPNN} designs sequences conditioned on backbone structure. We used it for both CDR redesign and the generation pipeline, at one sequence per backbone; the effect of deeper sequence sampling was not examined. \\
 \addlinespace
-Computational assessment & AlphaFold confidence metrics and \href{https://docs.rosettacommons.org/docs/latest/application_documentation/analysis/interface-analyzer}{Rosetta InterfaceAnalyzer} provide complementary structural and interface assessments. We assessed confidence metrics for ranking in Sections~\ref{sec:rq2} and~\ref{sec:rq3}; the interface-energy channel was not computed. \\
+Computational assessment & AlphaFold confidence metrics and \href{https://docs.rosettacommons.org/docs/latest/application_documentation/analysis/interface-analyzer}{Rosetta InterfaceAnalyzer} provide complementary structural and interface assessments. We assessed confidence metrics for ranking in Section~\ref{sec:rq3}; Section~\ref{sec:rq2} uses interface geometry only, and the interface-energy channel was not computed anywhere. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -356,8 +363,8 @@ We report no balanced-pilot AUPRC or confidence/geometry/energy/combined-score
 comparison. The structural binder-recognition hypothesis remains unanswered.
 
 Source hashes, splits, baseline predictions, scripts and pilot artifacts are
-documented in \path{A2_AVIDA_IMPLEMENTATION_REPORT.md}, with small tables and
-figures in \path{results/evaluation/}. Twelve tests passed, including independent
+documented in \path{A2_AVIDA_IMPLEMENTATION_REPORT.md}, with small
+tables and figures in \path{results/evaluation/}. Twelve tests passed, including independent
 metric recomputation, cluster leakage checks, exact pilot sequence checks and
 geometry recomputation with a separate KD-tree implementation.
 
@@ -371,7 +378,7 @@ assay-matched comparison and not a combined-score evaluation.
 \label{sec:rq2}
 
 \paragraph{Dataset and provenance.}
-We used \href{https://doi.org/10.1038/s41597-025-05148-9}{ANDD} as the entry
+We used \href{https://doi.org/10.1038/s41597-026-06878-0}{ANDD} as the entry
 point for measured nanobody affinities, taking the 1{,}645 candidate records
 flagged as real measurements with a valid $K_D$. Because ANDD aggregates
 SAbDab-nano and sdAb-DB, these are not independent sources, and records were
@@ -466,19 +473,26 @@ interval for contacting nanobody residues is [0.548, 0.916] over 16 groups. The
 two contact counts are the only scores that trend.
 
 \paragraph{Agreement between the two contact counts.}
-Both counts score the same 49 comparisons, so they can be compared on those
-comparisons rather than as two separate fractions. The nanobody-side count
-agrees with the measurement where the antigen-side count does not on 14
-comparisons, and the reverse occurs on 4; an exact test of this imbalance gives
-$p=0.031$. Across the 407 mapped pairs the two counts correlate at Spearman
-$0.616$, so they do largely track the same interface extent. The nanobody-side
-count is also not a proxy for how completely the nanobody was resolved: across
-those pairs it correlates with nanobody sequence coverage at Spearman $0.044$,
-and 95.6\% of mapped structures cover at least 95\% of the nanobody sequence.
-Taken with the threshold trend, this points to how much of the nanobody's own
-surface the interface occupies, rather than interface extent, as the quantity
-carrying affinity information. We did not state this in advance and do not treat
-it as established here.
+Both counts score the same 49 comparisons, so the difference between them can be
+taken within each group rather than between two separate fractions. Taking that
+difference per group, weighting groups equally as elsewhere, and resampling the
+24 groups gives $+0.235$ in favour of the nanobody-side count, with a 95\%
+interval of $[0.077, 0.410]$ and a bootstrap $p$ of $0.005$. That $p$ is
+two-sided and read off the resampling distribution recentred on a difference of
+zero, as the fraction of 10{,}000 draws (seed 37) at least as far from zero as
+the observed difference. The resampling unit
+is the group throughout, so this does not treat comparisons inside a group as
+independent observations. Across the 407 mapped pairs the two counts correlate
+at Spearman $0.616$, so they do largely track the same interface extent. The
+nanobody-side count is also not a proxy for how completely the nanobody was
+resolved: across those pairs it correlates with nanobody sequence coverage at
+Spearman $0.044$, and 95.6\% of mapped structures cover at least 95\% of the
+nanobody sequence. Taken with the threshold trend, this points to the number of
+nanobody residues participating in the interface, rather than interface extent
+as both sides measure it, as the quantity carrying affinity information. We
+counted residues and did not measure buried surface area, so this is a direction
+to test rather than a mechanism we established, and we did not state it in
+advance.
 
 \paragraph{RQ2 scope decision and reproducibility.}
 We set a gate before the evaluation requiring at least eight groups of at least
@@ -498,8 +512,8 @@ that a combined score reproduces measured rankings better than individual
 scores, remains unanswered.
 
 Curation and mapping scripts, the frozen comparison tables and an independent
-recomputation are in \path{rq2_affinity/}, \path{data/rq2_source/} and
-\path{src/evaluate/rq2_recheck.py}; the recomputation reproduces every
+recomputation are in \path{rq2_affinity/}, \path{data/rq2_source/}
+and \path{src/evaluate/rq2_recheck.py}; the recomputation reproduces every
 agreement fraction above.
 
 
@@ -563,18 +577,41 @@ true complex. Restricting to the four specified hotspot residues rather than the
 whole epitope gives 0.268 against 0.071 on the designed backbones
 ($p<0.001$) and 0.232 against 0.155 under Boltz ($p=0.14$).
 
-Confidence does not separate the conditions on any structure set, and interface
-PAE and ipTM are within noise of one another. The pattern matches RQ1: a score
-that reports how certain the model is about a structure does not report whether
-that structure sits where it was asked to.
+Two separate questions about confidence have to be kept apart, and they have
+different answers. Conditioning does not shift confidence: no confidence measure
+differs detectably between the two conditions on any structure set, so a
+confidence score gives no indication of which condition produced a design.
+
+Whether confidence indicates that a design reached its epitope is the second
+question, and the answer depends on how the candidates are grouped. Pooling all
+84 candidates scored by Boltz, contact recovery correlates with CDR pLDDT at
+Spearman 0.373, with framework pLDDT at 0.320 and with ipTM at 0.266.
+Resampling the 21 targets rather than the candidates leaves the first two above
+zero, at $[0.12, 0.55]$ and $[0.07, 0.52]$, and takes ipTM to $[-0.06, 0.54]$.
+Computing the same correlation separately within each target and averaging gives
+$-0.05$, $0.09$ and $0.05$, over the 18 targets whose four candidates differ in
+contact recovery; the remaining three recover the epitope identically across
+their candidates, which leaves the within-target correlation undefined.
+Resampling those 18 targets puts all three means across zero, at $[-0.32,
+0.22]$, $[-0.17, 0.36]$ and $[-0.23, 0.33]$, and counting how often the more
+confident of two candidates for the same target is also the one with better
+recovery gives 0.48, 0.56 and 0.53 against a chance value of 0.5. The pooled
+association thus appears to be driven primarily by variation between targets,
+while we find no clear evidence of within-target ranking ability in a sample of
+this size. Screening operates in the second direction. On the RF2
+repredictions the pooled correlations lie between $-0.08$
+and $0.13$ and are not distinguishable from zero under either grouping.
+Twenty-eight of the 84 candidates score as confident while reaching the intended
+epitope poorly or not at all; 19 of those make no intended contact and the rest
+stay below 0.1.
 
 \paragraph{Native controls.}
 Boltz reproduces the deposited interface on only 8 of the 21 native complexes
 under our stability criterion, with a median ipTM of 0.643 across five samples
 per target. Restricting the comparison to those 8 targets leaves the direction
-unchanged, 0.183 against 0.125, at $p=0.063$. The effect is therefore not an
-artifact of targets the scorer handles badly, but it is not separable from
-chance on the subset where the scorer is demonstrably reliable.
+unchanged, 0.183 against 0.125, at $p=0.063$. The effect therefore persists
+among the targets on which the scorer reproduces the native interface, although
+the uncertainty on this smaller subset remains substantial.
 
 \paragraph{Geometry and failure modes.}
 Framework geometry is reproduced closely in both conditions, at 0.41 and
@@ -584,7 +621,9 @@ conditioning and 46.3\,\AA{} without it. The designed loops are therefore
 realisable as sequences while their placement against the antigen is not
 reproduced. Classifying each of the 84 candidates accordingly, 81 are placed
 away from the intended site, 34 carry clashes, 28 are placed away from it while
-scoring as confident, 5 show loop refolding, and 2 pass all four checks.
+scoring as confident, 5 show loop refolding, and 2 raise none of the four
+flags. Those two are not successes in the sense the protocol defined: they clear
+a post hoc diagnostic, not thresholds calibrated in advance.
 
 \paragraph{RQ3 scope decision and reproducibility.}
 We did not fix success thresholds on development data, so no candidate was
@@ -615,10 +654,12 @@ confidence unchanged. Whether that improvement survives on an intact antigen, an
 whether it would raise a pass rate once thresholds are set, both remain
 unanswered.
 
+\noindent\begin{minipage}{\linewidth}
 Run configuration, per-attempt timings, the audited candidate table, per-target
 scores and the failure classification are in \path{results/evaluation/},
 \path{results/per_target/}, \path{results/interface_metrics.csv},
 \path{results/b5_paired.csv} and \path{results/b5_failures.csv}.
+\end{minipage}
 
 
 \section{Midterm Progress (Historical Snapshot)}
@@ -827,13 +868,28 @@ is a separate track and cannot substitute for scores on AVIDa experimental pairs
 
 The affinity and generation tracks each returned a usable answer within a
 narrower scope than the questions were posed in. On deposited complexes,
-affinity ordering is tracked by how much of the nanobody's own surface the
-interface occupies, not by interface extent; the signal is exploratory and
+affinity ordering showed the strongest agreement with the number of contacting
+nanobody residues, and the weakest with the antigen-side count; the signal is
+exploratory and
 rests on unverified labels. On the held-out targets, supplying hotspot residues
 improves the epitope contact a design achieves, judged by a predictor excluded
-from generation, while leaving every confidence score unmoved. The same
-dissociation appears in all three tracks: scores that report how certain a model
-is about a structure do not report whether that structure is correct.
+from generation, while leaving every confidence score unmoved.
+
+What the three tracks share is a question rather than a finding. Only RQ3
+measured confidence against a correctness signal directly, and its answer is
+that confidence is more informative about between-target variation than about
+within-target design quality, with no clear within-target ranking signal
+detected in this limited sample, and the within-target direction is the one
+screening would need. RQ1 reached the same
+suspicion from a different direction, with a four-pair pilot that returned
+moderate predicted lDDT alongside hundreds of sub-2\,\AA{} interchain contacts,
+but it stopped before the structural comparison that would have tested it. RQ2
+computed no confidence channel and bears on the question only in that two
+geometric measures of the same interface disagree about affinity ordering. The
+motivating claim is better stated as the narrower one the evidence carries:
+structural confidence alone is not sufficient to establish that a design reached
+its intended interface. That much holds on the one track that tested it, and the
+rest of the question is open.
 
 Against the three deliverables set out at the start, the benchmark and the
 assessment of filtering limits are in place; the shortlist is not. It required
@@ -921,6 +977,41 @@ from generation and candidate selection.
 \noindent The plan requested approximately 100 GPU-hours and 50 CPU-hours; the
 work reported here used far less, 4.34 hours of model-process time for the
 generation sweep and under five minutes for the RQ1 pilot and classifier.  Per-run cost depends strongly on antigen size and on predictor configuration, so these figures were derived from the design matrix above combined with assumed per-unit timings rather than from measurement. We expect the bulk of GPU-hour being budgeted for evaluations, backbone \& sequence generation, and validation of generated candidates. The sampling-depth sweep is the schedule-elastic component: a coarser grid still yields the yield-versus-compute curve that the third research question requires. Storage is modest, under 200\,GB including structure files, predicted complexes with their confidence matrices, and run manifests. At this job count failures are routine rather than exceptional, so the pipeline was built with idempotent re-runs, caching keyed by configuration fingerprint, and per-run resource accounting; of 127 generation attempts, one was not accepted and was re-run without loss.
+
+\section*{References}
+
+\begin{enumerate}\itemsep1pt\parskip0pt
+\item Watson, J. L. et al. De novo design of protein structure and function with
+RFdiffusion. \emph{Nature} \textbf{620}, 1089--1100 (2023).
+\path{doi:10.1038/s41586-023-06415-8}
+
+\item Bennett, N. R. et al. Atomically accurate de novo design of antibodies
+with RFdiffusion. \emph{Nature} \textbf{649}, 183--193 (2026).
+\path{doi:10.1038/s41586-025-09721-5} Software: RFantibody.
+
+\item Dauparas, J. et al. Robust deep learning--based protein sequence design
+using ProteinMPNN. \emph{Science} \textbf{378}, 49--56 (2022).
+\path{doi:10.1126/science.add2187}
+
+\item Passaro, S. et al. Boltz-2: towards accurate and efficient binding
+affinity prediction. \emph{bioRxiv} 2025.06.14.659707 (2025).
+\path{doi:10.1101/2025.06.14.659707}
+
+\item Tsuruta, H. et al. AVIDa-hIL6: a large-scale VHH dataset produced from an
+immunized alpaca for predicting antigen--antibody interactions. \emph{Advances
+in Neural Information Processing Systems 36}, Datasets and Benchmarks Track
+(2023). \path{arXiv:2306.03329}
+
+\item Capel, H. L., Vavourakis, O., Williams, B. H., Taylor, C. R. \& Deane,
+C. M. SAbDab2: the structural antibody database in the age of machine learning.
+\emph{Nucleic Acids Research} gkag1091 (2026).
+\path{doi:10.1093/nar/gkag1091}
+
+\item Wu, Y., Liu, X., Hrovatin, K., Wu, D., Linker, S., Winkel, M. \& Tan, F.
+A unified dataset for antibody and nanobody design including sequence,
+structure, and binding affinity data. \emph{Scientific Data} \textbf{13}, 295
+(2026). \path{doi:10.1038/s41597-026-06878-0}
+\end{enumerate}
 
 % https://genaibiomed.github.io/GenAIBioMed2026Fall/docs/Projects/
 \end{document}

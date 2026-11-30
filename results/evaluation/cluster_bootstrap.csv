@@ -1,0 +1,8 @@
+analysis,quantity,estimate,ci_low,ci_high,p_bootstrap,n_units,unit,within_unit_mean
+rq3_confidence_vs_contact,plddt_cdr,0.373,0.1243,0.5472,,21,target,-0.0507
+rq3_confidence_vs_contact_within_target,plddt_cdr,-0.0507,-0.3199,0.2206,,18,target,0.4796
+rq3_confidence_vs_contact,plddt_framework,0.3196,0.0665,0.5198,,21,target,0.0941
+rq3_confidence_vs_contact_within_target,plddt_framework,0.0941,-0.1725,0.3626,,18,target,0.5565
+rq3_confidence_vs_contact,iptm,0.2661,-0.0643,0.5375,,21,target,0.052
+rq3_confidence_vs_contact_within_target,iptm,0.052,-0.2365,0.3348,,18,target,0.5315
+rq2_contact_count_difference,vhh_minus_ag_agreement,0.2353,0.0775,0.4097,0.0048,24,group,
