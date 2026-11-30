@@ -345,19 +345,259 @@ figures in \path{results/evaluation/}. Twelve tests passed, including independen
 metric recomputation, cluster leakage checks, exact pilot sequence checks and
 geometry recomputation with a separate KD-tree implementation.
 
+\paragraph{Affinity labels.}
+The completed affinity work uses measured $K_D$ values collected in ANDD, which
+aggregates SAbDab-nano and sdAb-DB among other sources. It comprises a
+training-free ranking evaluation on deposited complexes, not a verified
+assay-matched comparison and not a combined-score evaluation.
+
+\subsection{RQ2: Measured affinity and structural ranking}
+\label{sec:rq2}
+
+\paragraph{Dataset and provenance.}
+We used \href{https://doi.org/10.1038/s41597-025-05148-9}{ANDD} as the entry
+point for measured nanobody affinities, taking the 1{,}645 candidate records
+flagged as real measurements with a valid $K_D$. Because ANDD aggregates
+SAbDab-nano and sdAb-DB, these are not independent sources, and records were
+deduplicated within ANDD rather than pooled across the three. The $K_D$ values
+carry the provenance fields ANDD supplies and were not checked against the
+primary publications. Where repeated measurements of one sequence pair
+disagreed by more than tenfold we removed the pair, which excluded 99 records,
+along with 13 flagged as extreme and 6 held for review.
+
+\paragraph{Structure mapping.}
+The records reference 518 PDB entries. We retrieved the corresponding mmCIF
+files, identified the nanobody and antigen chains by sequence alignment against
+the ANDD sequences, and computed interface geometry from the deposited
+coordinates. Of 559 mapping attempts, 478 resolved an interface, 80 could not
+match the full target sequence within the structure, and one mapped without a
+detected contact, leaving 407 distinct nanobody--antigen pairs. Where a pair has
+several depositions, geometry is the median across them, taken independently of
+$K_D$, so that repeated depositions of one complex do not count as repeated
+measurements. All geometry in this subsection comes from deposited structures,
+not from predicted ones.
+
+\paragraph{Scores and comparison rule.}
+Five geometric quantities and their expected directions were fixed before any
+ranking was evaluated: residue contacts, heavy-atom contacts, contacting
+nanobody residues and contacting antigen residues, all at the $5\,\text{\AA}$
+cutoff used for epitope definition elsewhere in this work and all assumed to
+increase with affinity, together with steric clashes below $2\,\text{\AA}$,
+assumed to decrease with it. Comparisons are meaningful only between
+measurements taken under similar conditions, so pairs were grouped by antigen
+sequence together with the primary citation of the PDB entry. The structure
+paper need not be the paper that measured $K_D$, so this grouping stands in for
+assay consistency rather than establishing it; a second grouping by antigen
+alone, which can mix assays, is reported alongside. Within a group, for two
+nanobodies whose $K_D$ values differ by at least threefold, a score agrees with
+the measurement when
+\[
+(S_i-S_j)\,(pK_{D,i}-pK_{D,j})>0 ,
+\]
+and we report the fraction of comparisons in which it agrees, with equal
+weight per group and ties counted as half. Nothing was fitted: no weights were
+estimated and no direction was revised after seeing results. Because comparisons
+inside a group share pairs, we attach no $p$-value to a single fraction;
+the intervals below resample whole groups.
+
+\paragraph{Results.}
+The primary grouping yields 245 groups, 47 containing at least two pairs, and 24
+supplying a comparison at threefold separation, for 49 comparisons.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+\textbf{Interface score} & \textbf{Agreement} & \textbf{95\% interval} & \textbf{Ties} \\
+\midrule
+Contacting nanobody residues & 0.690 & [0.537, 0.826] & 6/49 \\
+Heavy-atom contacts          & 0.585 & [0.403, 0.762] & 0/49 \\
+Residue contacts             & 0.570 & [0.390, 0.743] & 2/49 \\
+Contacting antigen residues  & 0.455 & [0.269, 0.648] & 2/49 \\
+Steric clashes               & 0.465 & [0.410, 0.500] & 46/49 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Intervals resample the 24 groups, 10{,}000 draws. Only the count of
+contacting nanobody residues has an interval that excludes chance agreement. The
+count of contacting antigen residues, which measures the same interface from the
+other side, falls below it. Steric clashes is tied on 46 of 49 comparisons,
+because deposited structures are refined against clashes; its value follows from
+the tie convention and is not a measurement.
+
+\paragraph{Separation threshold.}
+Raising the $K_D$ separation a comparison must clear leaves fewer groups but
+asks less of the score. The two contact counts move in opposite directions as
+it rises.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Interface score} & \textbf{$1.5\times$} & \textbf{$3\times$} & \textbf{$10\times$} \\
+\midrule
+Contacting nanobody residues & 0.669 & 0.690 & 0.744 \\
+Contacting antigen residues  & 0.538 & 0.455 & 0.383 \\
+Heavy-atom contacts          & 0.633 & 0.585 & 0.648 \\
+Residue contacts             & 0.581 & 0.570 & 0.558 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Groups number 34, 24 and 16 as the threshold tightens. At tenfold the
+interval for contacting nanobody residues is [0.548, 0.916] over 16 groups. The
+two contact counts are the only scores that trend.
+
+\paragraph{Agreement between the two contact counts.}
+Both counts score the same 49 comparisons, so they can be compared on those
+comparisons rather than as two separate fractions. The nanobody-side count
+agrees with the measurement where the antigen-side count does not on 14
+comparisons, and the reverse occurs on 4; an exact test of this imbalance gives
+$p=0.031$. Across the 407 mapped pairs the two counts correlate at Spearman
+$0.616$, so they do largely track the same interface extent. The nanobody-side
+count is also not a proxy for how completely the nanobody was resolved: across
+those pairs it correlates with nanobody sequence coverage at Spearman $0.044$,
+and 95.6\% of mapped structures cover at least 95\% of the nanobody sequence.
+Taken with the threshold trend, this points to how much of the nanobody's own
+surface the interface occupies, rather than interface extent, as the quantity
+carrying affinity information. We did not state this in advance and do not treat
+it as established here.
+
+\paragraph{RQ2 scope decision and reproducibility.}
+We set a gate before the evaluation requiring at least eight groups of at least
+five pairs with publication-verified measurements before reading group-level
+results as evidence. The primary grouping supplies one group of that size and no
+verified groups, so the gate was not met and the evaluation stands as
+exploratory. Three limits sit behind that. The $K_D$ values are the database's
+own labels rather than values read from the measuring publications, and the
+citation grouping does not establish assay consistency. Only nanobodies whose
+complexes have been deposited enter the evaluation, which selects for binders
+that crystallise. The geometry comes from deposited structures, whereas the use
+this work has in view is scoring predicted structures of generated candidates;
+nothing here transfers to the 84 generated candidates and no threshold is
+carried across. We report no Rosetta interface scores, no confidence channel and
+no combined score for these pairs. The affinity-ranking hypothesis as stated,
+that a combined score reproduces measured rankings better than individual
+scores, remains unanswered.
+
+Curation and mapping scripts, the frozen comparison tables and an independent
+recomputation are in \path{rq2_affinity/}, \path{data/rq2_source/} and
+\path{src/evaluate/rq2_recheck.py}; the recomputation reproduces every
+agreement fraction above.
+
+
+\paragraph{Generation.}
+The completed generation work covers all 21 held-out targets under both
+sampling conditions, scored by a predictor that took no part in producing the
+designs. It comprises two backbones per target and condition, which is enough
+to compare the conditions but not to estimate a pass rate.
+
+\subsection{RQ3: Hotspot conditioning and recovery of the intended epitope}
+\label{sec:rq3}
+
+\paragraph{Runs and provenance.}
+We ran the antibody-adapted RFdiffusion, ProteinMPNN and RF2 pipeline over the
+21 targets under two conditions: with the four hotspot residues supplied, and
+without them. The conditions differ in that argument alone. Both receive the
+same cropped antigen, the same fixed framework, the same loop lengths, the same
+diffusion schedule and the same seeds, and the framework, input and model-weight
+hashes are recorded with each run. All 42 conditions completed, yielding 84
+candidates from 83 distinct heavy-chain sequences. The recorded model-process
+time is 4.34 hours across 127 attempts, one of which was not accepted. Because
+both conditions are given an antigen cropped around the native epitope, the
+unguided condition withholds the hotspot list rather than searching an intact
+antigen surface, and the comparison below is bounded accordingly.
+
+\paragraph{Scoring.}
+Contact recovery is the fraction of native epitope residues that a design
+contacts at $5\,\text{\AA}$, measured on three structures per design: the
+backbone RFdiffusion produced, the RF2 reprediction, and a Boltz prediction of
+the designed sequence. Boltz took no part in generation or selection and serves
+as the final scorer. We folded the native complex of every target under the same
+settings, because a recovery figure means little without knowing what the
+predictor achieves on the true complex. Comparisons are paired within target,
+with each target weighted equally.
+
+\paragraph{Results.}
+Hotspot conditioning raises contact recovery on the designed backbones and on
+the independent prediction, and does not raise it on the reprediction from
+within the pipeline.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Structure scored} & \textbf{Predictor role} & \textbf{Hotspot} & \textbf{Unguided} & \textbf{$p$} \\
+\midrule
+RFdiffusion backbone & designed geometry        & 0.190 & 0.058 & $<0.001$ \\
+RF2 reprediction     & inside the pipeline      & 0.539 & 0.594 & 0.076 \\
+Boltz prediction     & final scorer, excluded   & 0.203 & 0.140 & 0.034 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Contact recovery, paired across 21 targets, two-sided signed-rank test.
+Under Boltz the native complexes recover 0.503 of their own epitope, so the
+conditioned designs reach about two fifths of what the scorer attains on the
+true complex. Restricting to the four specified hotspot residues rather than the
+whole epitope gives 0.268 against 0.071 on the designed backbones
+($p<0.001$) and 0.232 against 0.155 under Boltz ($p=0.14$).
+
+Confidence does not separate the conditions on any structure set, and interface
+PAE and ipTM are within noise of one another. The pattern matches RQ1: a score
+that reports how certain the model is about a structure does not report whether
+that structure sits where it was asked to.
+
+\paragraph{Native controls.}
+Boltz reproduces the deposited interface on only 8 of the 21 native complexes
+under our stability criterion, with a median ipTM of 0.643 across five samples
+per target. Restricting the comparison to those 8 targets leaves the direction
+unchanged, 0.183 against 0.125, at $p=0.063$. The effect is therefore not an
+artifact of targets the scorer handles badly, but it is not separable from
+chance on the subset where the scorer is demonstrably reliable.
+
+\paragraph{Geometry and failure modes.}
+Framework geometry is reproduced closely in both conditions, at 0.41 and
+0.42\,\AA{} root-mean-square deviation after reprediction, and the CDR loops at
+1.59 and 1.43\,\AA. The docking pose is not: 38.0\,\AA{} under hotspot
+conditioning and 46.3\,\AA{} without it. The designed loops are therefore
+realisable as sequences while their placement against the antigen is not
+reproduced. Classifying each of the 84 candidates accordingly, 81 are placed
+away from the intended site, 34 carry clashes, 28 are placed away from it while
+scoring as confident, 5 show loop refolding, and 2 pass all four checks.
+
+\paragraph{RQ3 scope decision and reproducibility.}
+We did not fix success thresholds on development data, so no candidate was
+classified as a computational pass and the recorded filter status is undefined.
+Per-target pass rates and distinct-candidate yield, which the claim is stated
+in terms of, are therefore not reported; what is reported is the cost the runs
+incurred against the candidates they produced. Two backbones per target and
+condition is too few to estimate a rate in any case. We report no interface
+overlays and no Rosetta interface scores for these candidates. The conclusion we
+draw is narrower than the claim as stated: within an antigen cropped around the
+native epitope, supplying hotspot residues improves the epitope contact a design
+achieves, as judged by a predictor excluded from generation, and leaves
+confidence unchanged. Whether that improvement survives on an intact antigen, and
+whether it would raise a pass rate once thresholds are set, both remain
+unanswered.
+
+Run configuration, per-attempt timings, the audited candidate table, per-target
+scores and the failure classification are in \path{results/evaluation/},
+\path{results/per_target/}, \path{results/interface_metrics.csv},
+\path{results/b5_paired.csv} and \path{results/b5_failures.csv}.
+
+
 \subsection{Affinity and generation evaluation protocol}
 
-\paragraph{Affinity data.}
-For affinity ranking, we will curate experimentally measured $K_D$ values from ANDD, SAbDab-nano, and sdAb-DB, exclude predicted affinities, and retain traceable measurement sources. Comparisons will be grouped by target construct and assay where possible. Stronger binding corresponds to lower $K_D$, or higher $pK_D = -\log_{10}(K_D/\mathrm{M})$.
-
 \paragraph{Generation targets.}
-Design targets are drawn from the SAbDab2 machine learning dataset \href{https://zenodo.org/records/22019991}{(v0.2.0)}, using the single-domain antigen-aware split (\texttt{abag\_split\_sd.csv}), in which antibodies are clustered by CDR sequence identity and protein antigens at 40\% identity, so that no antigen family appears in both partitions. Restricting to single-domain heavy-chain entries bound to a protein antigen yields 1{,}578 structures across 941 PDB entries, partitioned into 143 training clusters and 43 held-out test clusters. Because this split controls sequence redundancy but not structure recency, held-out targets are further filtered by PDB deposition date to postdate the training cutoffs of the generative and structure-prediction models used; a 2023 cutoff retains 21 independent test clusters, and cutoffs between 2022 and 2024 vary this count by at most five. Cluster sizes are highly uneven, with the largest test cluster accounting for 22\% of its structures, so a single representative structure per cluster is selected by resolution and each target is weighted equally in all comparisons. The generator will receive the target structure and a predefined epitope, while the reference nanobody's CDR sequences, coordinates, and binding pose remain withheld.
+Design targets are drawn from the SAbDab2 machine learning dataset \href{https://zenodo.org/records/22019991}{(v0.2.0)}, using the single-domain antigen-aware split (\texttt{abag\_split\_sd.csv}), in which antibodies are clustered by CDR sequence identity and protein antigens at 40\% identity, so that no antigen family appears in both partitions. Restricting to single-domain heavy-chain entries bound to a protein antigen yields 1{,}578 structures across 941 PDB entries, partitioned into 143 training clusters and 43 held-out test clusters. Because this split controls sequence redundancy but not structure recency, held-out targets are further filtered by PDB deposition date to postdate the training cutoffs of the generative and structure-prediction models used; a 2023 cutoff retains 21 independent test clusters, and cutoffs between 2022 and 2024 vary this count by at most five. Cluster sizes are highly uneven, with the largest test cluster accounting for 22\% of its structures, so a single representative structure per cluster is selected by resolution and each target is weighted equally in all comparisons. The generator received the target structure and a predefined epitope; the reference nanobody's CDR sequences, coordinates and binding pose were withheld.
 
 \paragraph{Data separation.}
 Development data will be used to select scores and calibrate thresholds; held-out test data will be evaluated only after these choices are fixed. Nanobody sequence and CDR clusters will remain within a single split. Experiments testing generalization across targets will also separate antigen families. Structural benchmarks will use structures deposited after documented model training cutoffs where feasible and will be screened for homologous training examples. A recent deposition date alone does not establish that a target is unseen.
 
 \paragraph{Success criteria.}
-Classification and affinity-ranking performance will be assessed against experimental labels. A generated candidate will count as an \emph{in silico} success only if it meets thresholds fixed on the development set for design-to-reprediction CDR backbone RMSD, intended hotspot-contact recovery, interface confidence, and steric clashes. Confidence measures will include interchain PAE, CDR pLDDT, and ipTM where available. Final computational assessment will use a predictor excluded from generation and candidate selection.
+Classification performance will be assessed against experimental labels; the completed affinity ranking is reported in Section~\ref{sec:rq2}. A generated candidate will count as an \emph{in silico} success only if it meets thresholds fixed on the development set for design-to-reprediction CDR backbone RMSD, intended hotspot-contact recovery, interface confidence, and steric clashes. Confidence measures will include interchain PAE, CDR pLDDT, and ipTM where available. Final computational assessment will use a predictor excluded from generation and candidate selection.
 
 
 Native-pose metrics such as DockQ will be used only when reconstructing known complexes. Newly generated sequences may adopt valid binding poses that differ from the reference, so similarity to the reference pose will not be required for computational success.
@@ -430,8 +670,9 @@ the contact-recovery metric in the end-to-end target.
 without a template and reports pLDDT, interchain PAE and hotspot-contact
 recovery. It is implemented and queued on the cluster. We fold the native
 complex alongside as a control, because a contact-recovery number means little
-without knowing what the predictor achieves on the true complex. The generation
-sweep, the AVIDa and $K_D$ curation, and threshold calibration have not started.
+without knowing what the predictor achieves on the true complex. At that point the
+generation sweep, the AVIDa and $K_D$ curation and threshold calibration had not
+started; Sections~\ref{sec:rq1} and~\ref{sec:rq2} report what came of them.
 
 \section{Analysis}
 \label{sec:analysis}
