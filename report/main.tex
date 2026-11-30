@@ -22,11 +22,6 @@
 \definecolor{coolblue2}{rgb}{0.76,0.85,0.94}
 \definecolor{coolblue3}{rgb}{0.54,0.72,0.87}
 \definecolor{coolblue4}{rgb}{1,1,1}
-\newcommand{\ourbench}{\textsc{YourBenchmark}\xspace}
-\newcommand{\ourbenchmini}{\texttt{YourBenchmark-mini}\xspace}
-\newcommand{\ourbenchnum}{XXX\xspace}
-\newcommand{\ourmodel}{YourModel\xspace}
-\newcommand{\ourbaseline}{YourBaseline\xspace}
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.8}
 \renewcommand{\textfraction}{0.08}
@@ -69,16 +64,25 @@
 
 \begin{abstract}
 We study epitope-directed nanobody design using RFantibody backbone generation,
-ProteinMPNN sequence design and structural evaluation. Separately, for
-experimental binder recognition (RQ1), we curated 573,891 AVIDa-hIL6 pairs and
-constructed a split that keeps related VHH sequences and all their antigen-variant
-measurements together. A fixed sequence-only baseline achieved test average
-precision 0.00875 at prevalence 0.00355 and AUROC 0.709, but recovered no positives
-among its top 100 pairs. A four-pair RF2 modeling pilot completed in 246.55 seconds
-of summed model-process wall time. Substantial close contacts and missing energy
-and independent-predictor measurements for these experimental pairs prevented
-a full structural RQ1 comparison. These findings establish a reproducible label
-benchmark and a feasibility limit, not experimental binding of generated candidates.
+ProteinMPNN sequence design and structural evaluation, and ask across three
+tracks whether computational scores separate good designs from bad ones. For
+binder recognition we curated 573,891 AVIDa-hIL6 pairs under a split that keeps
+related VHH sequences and all their antigen-variant measurements together; a
+fixed sequence-only baseline reached test average precision 0.00875 at
+prevalence 0.00355 and AUROC 0.709 while recovering no positives in its top 100,
+and a four-pair RF2 pilot showed close contacts that stopped us short of a
+structural comparison on those pairs. For affinity ranking we scored 407
+deposited nanobody--antigen complexes drawn from ANDD without fitting anything;
+of five interface measures only the count of contacting nanobody residues agrees
+with measured affinity above chance, and the same count taken from the antigen
+side does not. For generation we ran all 21 held-out targets with and without
+hotspot residues supplied. Judged by a predictor excluded from the design
+pipeline, conditioning raises recovery of the intended epitope from 0.140 to
+0.203 while leaving every confidence score unchanged; the same predictor
+recovers 0.503 on the native complexes. Success thresholds were never calibrated,
+so no candidate was classified as a computational pass. The three tracks agree on
+one point: a score that reports how certain a model is about a structure does not
+report whether that structure is correct.
 \end{abstract}
 
 \section{Introduction}
@@ -89,7 +93,7 @@ Nanobodies are compact antibody fragments that can recognize specific protein su
 Sequence generation alone does not explicitly establish a binding geometry. Conversely, a plausible backbone may lack a sequence that reliably adopts it. Existing structure-based methods address these problems, but candidate selection remains uncertain: prediction confidence measures structural confidence, not experimental binding success. \href{https://www.ebi.ac.uk/training/online/courses/alphafold/inputs-and-outputs/evaluating-alphafolds-predicted-structures-using-confidence-scores/confidence-scores-in-alphafold-multimer/}{AlphaFold confidence documentation}
 
 
-We propose to implement and evaluate an epitope-directed design pipeline built on existing models. The intuition is to constrain the binding geometry first, sample compatible sequences, and then check whether predicted structures recover the intended interface. The research contribution will be a controlled evaluation of design and selection choices within this established approach.
+We propose to implement and evaluate an epitope-directed design pipeline built on existing models. The intuition is to constrain the binding geometry first, sample compatible sequences, and then check whether predicted structures recover the intended interface. The contribution is a controlled evaluation of design and selection choices within this established approach, reported in Sections~\ref{sec:rq1} to~\ref{sec:rq3}.
 
 \section{Related Work}
 \label{sec:related}
@@ -103,9 +107,9 @@ Backbone generation & \href{https://www.nature.com/articles/s41586-023-06415-8}{
 \addlinespace
 Antibody-specific design & \href{https://github.com/RosettaCommons/RFantibody}{RFantibody} already combines antibody-adapted RFdiffusion, ProteinMPNN, and antibody-adapted RoseTTAFold2. This is the closest precedent and the starting point for our evaluation. \\
 \addlinespace
-Inverse folding & \href{https://github.com/dauparas/ProteinMPNN}{ProteinMPNN} designs sequences conditioned on backbone structure. We will examine how sequence sampling affects candidate diversity and structural recovery. \\
+Inverse folding & \href{https://github.com/dauparas/ProteinMPNN}{ProteinMPNN} designs sequences conditioned on backbone structure. We used it for both CDR redesign and the generation pipeline, at one sequence per backbone; the effect of deeper sequence sampling was not examined. \\
 \addlinespace
-Computational assessment & AlphaFold confidence metrics and \href{https://docs.rosettacommons.org/docs/latest/application_documentation/analysis/interface-analyzer}{Rosetta InterfaceAnalyzer} provide complementary structural and interface assessments. We will evaluate their usefulness for ranking candidates. \\
+Computational assessment & AlphaFold confidence metrics and \href{https://docs.rosettacommons.org/docs/latest/application_documentation/analysis/interface-analyzer}{Rosetta InterfaceAnalyzer} provide complementary structural and interface assessments. We assessed confidence metrics for ranking in Sections~\ref{sec:rq2} and~\ref{sec:rq3}; the interface-energy channel was not computed. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -119,9 +123,13 @@ Computational assessment & AlphaFold confidence metrics and \href{https://docs.r
 
 \section{Proposed Method}
 \label{sec:method}
-The diagram describes the intended design and screening protocol. The completed
-AVIDa study in Section~\ref{sec:rq1} does not establish its energy-scoring or
-independent final-evaluation stages for those experimental pairs.
+The diagram describes the design and screening protocol as proposed. Two of its
+stages were not executed: no Rosetta interface scores were computed for any
+candidate, and no ranked shortlist was assembled, because that step needed
+thresholds that were never calibrated (Section~\ref{sec:rq3}). The independent
+final-evaluation stage was executed for the generated candidates
+(Section~\ref{sec:rq3}) but not for the AVIDa experimental pairs
+(Section~\ref{sec:rq1}).
 % \begin{figure}[htbp]
 % \centering
 % \includegraphics[width=0.33\linewidth]{fig/pipeline.png}
@@ -148,19 +156,27 @@ backbones around the specified surface. ProteinMPNN samples compatible CDR
 sequences while keeping the framework sequence fixed.
 
 
-Then, we will predict complexes without supplying the generated CDR backbone or binding pose as a template. Evaluation will include framework and CDR pLDDT, interchain PAE, ipTM where available, hotspot contacts, and deviation from the designed interface after target alignment.
+Complexes are then predicted without supplying the generated CDR backbone or
+binding pose as a template, and evaluated on framework and CDR pLDDT, interchain
+PAE, ipTM where available, hotspot contacts, and deviation from the designed
+interface after target alignment. Section~\ref{sec:rq3} reports these for the
+generated candidates.
 
-
-Rosetta interface scores and shape complementarity will help rank geometrically plausible candidates. These scores are approximate computational assessments, not measured binding free energies. Selection thresholds will be calibrated on a development set before evaluation on held-out targets.
+The protocol also calls for Rosetta interface scores and shape complementarity to
+rank geometrically plausible candidates, and for selection thresholds calibrated
+on a development set before held-out evaluation. Neither was carried out: these
+scores are approximate computational assessments rather than measured binding
+free energies, and nothing in this report depends on them.
 
 \section{Experiments}
 \label{sec:experiment}
-We will evaluate three aspects of the pipeline: recognition of known binders,
+We evaluate three aspects of the pipeline: recognition of known binders,
 ranking by measured affinity, and generation of new candidates against targets
-with known nanobody complexes. The first two experiments assess candidate
-selection using experimental labels; the third assesses computational design
-quality. Comparisons will use matched computational budgets and repeated random
-seeds where applicable. The claims below are hypotheses to test.
+with known nanobody complexes. The first two assess candidate selection using
+experimental labels; the third assesses computational design quality. The table
+states each claim as it was posed, before any of the three was run. Sections
+\ref{sec:rq1} to \ref{sec:rq3} report what each returned, and in two of the
+three the answer is narrower than the claim.
 
 \begin{center}
 \small
@@ -333,7 +349,7 @@ At the November 26 checkpoint, we did not proceed to full structural RQ1.
 The close contacts, partial target templates and construct handling need review;
 the pilot does not determine which caused the geometry problems. No energy
 scores or independent final predictions were obtained for these AVIDa pairs.
-The separate Boltz and generated-candidate analyses in the repository concern
+The Boltz and generated-candidate analyses of Section~\ref{sec:rq3} concern
 different biological pairs and cannot fill these missing RQ1 channels. RF2 was
 part of the design pipeline and does not serve as its excluded final predictor.
 We report no balanced-pilot AUPRC or confidence/geometry/energy/combined-score
@@ -496,6 +512,9 @@ to compare the conditions but not to estimate a pass rate.
 \subsection{RQ3: Hotspot conditioning and recovery of the intended epitope}
 \label{sec:rq3}
 
+\paragraph{Targets.}
+Design targets are drawn from the SAbDab2 machine learning dataset \href{https://zenodo.org/records/22019991}{(v0.2.0)}, using the single-domain antigen-aware split (\texttt{abag\_split\_sd.csv}), in which antibodies are clustered by CDR sequence identity and protein antigens at 40\% identity, so that no antigen family appears in both partitions. Restricting to single-domain heavy-chain entries bound to a protein antigen yields 1{,}578 structures across 941 PDB entries, partitioned into 143 training clusters and 43 held-out test clusters. Because this split controls sequence redundancy but not structure recency, held-out targets are further filtered by PDB deposition date to postdate the training cutoffs of the generative and structure-prediction models used; a 2023 cutoff retains 21 independent test clusters, and cutoffs between 2022 and 2024 vary this count by at most five. Cluster sizes are highly uneven, with the largest test cluster accounting for 22\% of its structures, so a single representative structure per cluster is selected by resolution and each target is weighted equally in all comparisons. The generator received the target structure and a predefined epitope; the reference nanobody's CDR sequences, coordinates and binding pose were withheld.
+
 \paragraph{Runs and provenance.}
 We ran the antibody-adapted RFdiffusion, ProteinMPNN and RF2 pipeline over the
 21 targets under two conditions: with the four hotspot residues supplied, and
@@ -602,28 +621,6 @@ scores and the failure classification are in \path{results/evaluation/},
 \path{results/b5_paired.csv} and \path{results/b5_failures.csv}.
 
 
-\subsection{Affinity and generation evaluation protocol}
-
-\paragraph{Generation targets.}
-Design targets are drawn from the SAbDab2 machine learning dataset \href{https://zenodo.org/records/22019991}{(v0.2.0)}, using the single-domain antigen-aware split (\texttt{abag\_split\_sd.csv}), in which antibodies are clustered by CDR sequence identity and protein antigens at 40\% identity, so that no antigen family appears in both partitions. Restricting to single-domain heavy-chain entries bound to a protein antigen yields 1{,}578 structures across 941 PDB entries, partitioned into 143 training clusters and 43 held-out test clusters. Because this split controls sequence redundancy but not structure recency, held-out targets are further filtered by PDB deposition date to postdate the training cutoffs of the generative and structure-prediction models used; a 2023 cutoff retains 21 independent test clusters, and cutoffs between 2022 and 2024 vary this count by at most five. Cluster sizes are highly uneven, with the largest test cluster accounting for 22\% of its structures, so a single representative structure per cluster is selected by resolution and each target is weighted equally in all comparisons. The generator received the target structure and a predefined epitope; the reference nanobody's CDR sequences, coordinates and binding pose were withheld.
-
-\paragraph{Data separation.}
-Development data will be used to select scores and calibrate thresholds; held-out test data will be evaluated only after these choices are fixed. Nanobody sequence and CDR clusters will remain within a single split. Experiments testing generalization across targets will also separate antigen families. Structural benchmarks will use structures deposited after documented model training cutoffs where feasible and will be screened for homologous training examples. A recent deposition date alone does not establish that a target is unseen.
-
-\paragraph{Success criteria.}
-Classification performance will be assessed against experimental labels; the completed affinity ranking is reported in Section~\ref{sec:rq2}. A generated candidate will count as an \emph{in silico} success only if it meets thresholds fixed on the development set for design-to-reprediction CDR backbone RMSD, intended hotspot-contact recovery, interface confidence, and steric clashes. Confidence measures will include interchain PAE, CDR pLDDT, and ipTM where available. Final computational assessment uses a predictor excluded from generation and candidate selection; Section~\ref{sec:rq3} reports the generated candidates under that scorer, and records that the success thresholds named here were never fixed.
-
-
-Native-pose metrics such as DockQ will be used only when reconstructing known complexes. Newly generated sequences may adopt valid binding poses that differ from the reference, so similarity to the reference pose will not be required for computational success.
-
-\paragraph{Controls and ablations.}
-The proposed comparison includes confidence-only, geometry-only, energy-only and combined scoring; it was not completed for AVIDa RQ1. Generation experiments will compare hotspot-conditioned and unguided sampling under matched computational budgets. Scrambled CDR sequences may provide supplementary stress tests, but neither scrambled sequences nor untested nanobody--target pairs will be treated as experimentally confirmed nonbinders.
-
-\paragraph{Statistical treatment and compute accounting.}
-We will report per-target results and uncertainty estimates that account for sequence relatedness. For AVIDa-hIL6, the completed bootstrap resamples whole VHH components, keeping variant measurements together (Section~\ref{sec:rq1}). Multi-target comparisons will use target-level summaries and bootstrap intervals. Generation runs will use a fixed number of random seeds, with designs grouped by backbone and target rather than treated as independent observations. Candidate yield will be plotted against GPU-hours, and distinctness will be defined using prespecified sequence-identity thresholds and CDR structural clustering criteria.
-
-\noindent These experiments will test whether the pipeline identifies measured binders and produces structurally plausible new candidates. Claims that newly generated nanobodies bind, or outperform measured references, will require experimental measurements on those sequences.
-
 \section{Midterm Progress (Historical Snapshot)}
 \label{sec:midterm}
 This section preserves the midterm contribution and its status at that time;
@@ -728,6 +725,61 @@ without knowing what the predictor achieves on the true complex. At that point t
 generation sweep, the AVIDa and $K_D$ curation and threshold calibration had not
 started; Sections~\ref{sec:rq1} and~\ref{sec:rq2} report what came of them.
 
+\subsection{Evaluation Protocol as Planned}
+This subsection preserves the evaluation protocol set out in the proposal, with
+the outcome of each item noted. It is a record of what was planned, not a
+description of what the report does.
+
+\paragraph{Data separation.}
+Development data was to select scores and calibrate thresholds, with held-out
+test data touched only afterwards. Nanobody sequence and CDR clusters were to
+stay within one split, antigen families were to be separated for
+generalization tests, and structural benchmarks were to use depositions
+postdating documented training cutoffs, screened for homologous training
+examples. The split and date conditions were met for every track. The
+calibration step was not: no development set of generated candidates was
+constructed and no threshold was ever fixed (Section~\ref{sec:rq3}). A recent
+deposition date alone does not establish that a target is unseen, and we make no
+stronger claim than the date filter supports.
+
+\paragraph{Success criteria.}
+A generated candidate was to count as an \emph{in silico} success only on
+meeting thresholds fixed on development data for design-to-reprediction CDR
+backbone RMSD, hotspot-contact recovery, interface confidence and steric
+clashes, with confidence read from interchain PAE, CDR pLDDT and ipTM, and final
+assessment from a predictor excluded from generation and selection. The excluded
+predictor was used as planned (Section~\ref{sec:rq3}); the thresholds were not
+fixed, so no candidate was classified. Native-pose metrics such as DockQ were
+reserved for reconstructing known complexes and were not computed, since
+generated sequences may adopt valid poses that differ from the reference and
+similarity to the reference pose was never required for computational success.
+
+\paragraph{Controls and ablations.}
+The confidence-only, geometry-only, energy-only and combined comparison was not
+completed for any track, because the energy channel was never computed. The
+hotspot-conditioned against unguided comparison was completed under matched
+budgets (Section~\ref{sec:rq3}). Scrambled CDR sequences were considered as a
+supplementary stress test and not run; neither scrambled sequences nor untested
+nanobody--target pairs were treated as experimentally confirmed nonbinders.
+
+\paragraph{Statistical treatment and compute accounting.}
+Per-target results and relatedness-aware uncertainty were reported as planned:
+the AVIDa bootstrap resamples whole VHH components (Section~\ref{sec:rq1}), the
+affinity intervals resample groups (Section~\ref{sec:rq2}), and the generation
+comparison is paired within target (Section~\ref{sec:rq3}). Generation used a
+fixed pair of seeds with designs grouped by backbone and target. Candidate yield
+was plotted against recorded wall time rather than measured GPU-hours, which the
+accounting available to us does not separate, and the planned distinctness
+criterion over sequence identity and CDR structural clustering was not defined,
+so distinct-candidate yield is not reported.
+
+\noindent These experiments were intended to test whether the pipeline identifies
+measured binders and produces structurally plausible new candidates. Claims that
+newly generated nanobodies bind, or outperform measured references, would
+require experimental measurements on those sequences, which this project did not
+undertake.
+
+
 \section{Analysis}
 \label{sec:analysis}
 \paragraph{Completed RQ1 findings.}
@@ -813,40 +865,42 @@ The team consists of three members, and the division follows the three experimen
 \noindent The first two weeks are shared and sequential, because the outcome of the installation and data audits determines the scope available to each member.  A deliberately simple scoring wrapper will be fixed by the end of week two so that the generation and evaluation work can proceed against a stable interface while the full scoring stack is completed.
 
 \subsection{Original Timeline and Midterm Status}
-The table and status notes below are a historical planning snapshot. The RQ1
-label benchmark, sequence baseline and feasibility pilot were completed by
-November 26; the manuscript integration follows on November 27.
+The table below is the original plan, with the status each row reached.
 \begin{center}
 \small
 \begin{tabular}{@{}c p{0.38\linewidth} p{0.30\linewidth} c@{}}
 \toprule
 \textbf{Date} & \textbf{Work} & \textbf{Gate} & \textbf{Status} \\
 \midrule
-Oct. 11 & Environment setup; RFantibody and ProteinMPNN installation; structure predictor access & Pipeline runs end to end on one target & $\circ$ \\
+Oct. 11 & Environment setup; RFantibody and ProteinMPNN installation; structure predictor access & Pipeline runs end to end on one target & \checkmark \\
 \addlinespace
-Oct. 18 & SAbDab2 target set, date filtering, cluster representatives; AVIDa and $K_D$ curation & Benchmark frozen; split files released & $\circ$ \\
+Oct. 18 & SAbDab2 target set, date filtering, cluster representatives; AVIDa and $K_D$ curation & Benchmark frozen; split files released & \checkmark \\
 \addlinespace
-Oct. 25 & Classification and affinity-ranking experiments on development data; threshold calibration & Filter comparison complete on development set & \\
+Oct. 25 & Classification and affinity-ranking experiments on development data; threshold calibration & Filter comparison complete on development set & $\circ$ \\
 \addlinespace
 Nov. 1 & Generation on a pilot subset of targets; hotspot versus unguided & \textbf{Midterm report} & $\circ$ \\
 \addlinespace
-Nov. 8 & Full generation sweep across held-out targets and seeds & Per-target yields and contact recovery & \\
+Nov. 8 & Full generation sweep across held-out targets and seeds & Per-target yields and contact recovery & \checkmark \\
 \addlinespace
-Nov. 15 & Sampling-depth sweep; candidate yield versus GPU-hours & Diminishing-returns curve & \\
+Nov. 15 & Sampling-depth sweep; candidate yield versus GPU-hours & Diminishing-returns curve & $\circ$ \\
 \addlinespace
-Nov. 22 & Ablations; error analysis; leakage checks & All controls reported & \\
+Nov. 22 & Ablations; error analysis; leakage checks & All controls reported & $\circ$ \\
 \addlinespace
-Nov. 29 & Final analysis, packaging, shortlist assembly & \textbf{Final report} & \\
+Nov. 29 & Final analysis, packaging, shortlist assembly & \textbf{Final report} & $\circ$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent\small \checkmark\ complete \quad $\circ$\ partially complete \quad blank: not started.
-\Cref{sec:midterm} itemises the partial entries. The ProteinMPNN and benchmark
-halves of the first two rows are done; RFantibody installation, the AVIDa and $K_D$
-curation, and the split files are not. Compute access on the cluster ends Nov.~9,
-so we are rescheduling the Nov.~15 and Nov.~22 rows: GPU-bound work moves before
-that date and CPU-only work after it.\normalsize
+The partial rows fell short in specific ways. October 25 delivered the affinity
+ranking but neither the structural classification comparison nor any threshold
+calibration. November 15 produced the cost curve but no sampling-depth sweep, and
+the curve is against recorded wall time rather than measured GPU-hours. November
+22 delivered the hotspot ablation, the failure taxonomy and the split and date
+leakage checks, but not the energy or combined-score controls. November 29
+delivered the analysis and packaging; the shortlist it called for needs the
+thresholds that were never fixed. Compute access on the cluster ended Nov.~9,
+which is why the sampling-depth sweep was dropped rather than rescheduled.\normalsize
 
 
 \subsection{Original Resource Plan and Measured RQ1 Cost}
@@ -864,7 +918,9 @@ design pipeline, and only those passing screening thresholds are re-evaluated
 with the higher-accuracy predictor reserved for final scoring, which is excluded
 from generation and candidate selection.
 
-\noindent We are requesting approximately 100 GPU-hours and 50 CPU-hours.  Per-run cost depends strongly on antigen size and on predictor configuration, so these figures are derived from the design matrix above combined with assumed per-unit timings; we will measure the end-to-end cost of a single target in week one and rescale the request from that measurement rather than from published timings. We expect the bulk of GPU-hour being budgeted for evaluations, backbone \& sequence generation, and validation of generated candidates. The sampling-depth sweep is the schedule-elastic component: a coarser grid still yields the yield-versus-compute curve that the third research question requires. Storage is modest, under 200\,GB including structure files, predicted complexes with their confidence matrices, and run manifests. At this job count failures are routine rather than exceptional, so the pipeline is built with idempotent re-runs, caching keyed by configuration fingerprint, and per-run resource accounting; these are deliverable features rather than operational conveniences. Access to the final-scoring predictor is the main scheduling dependency and will be confirmed in week one.
+\noindent The plan requested approximately 100 GPU-hours and 50 CPU-hours; the
+work reported here used far less, 4.34 hours of model-process time for the
+generation sweep and under five minutes for the RQ1 pilot and classifier.  Per-run cost depends strongly on antigen size and on predictor configuration, so these figures were derived from the design matrix above combined with assumed per-unit timings rather than from measurement. We expect the bulk of GPU-hour being budgeted for evaluations, backbone \& sequence generation, and validation of generated candidates. The sampling-depth sweep is the schedule-elastic component: a coarser grid still yields the yield-versus-compute curve that the third research question requires. Storage is modest, under 200\,GB including structure files, predicted complexes with their confidence matrices, and run manifests. At this job count failures are routine rather than exceptional, so the pipeline was built with idempotent re-runs, caching keyed by configuration fingerprint, and per-run resource accounting; of 127 generation attempts, one was not accepted and was re-run without loss.
 
 % https://genaibiomed.github.io/GenAIBioMed2026Fall/docs/Projects/
 \end{document}
