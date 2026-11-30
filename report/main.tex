@@ -572,7 +572,21 @@ We did not fix success thresholds on development data, so no candidate was
 classified as a computational pass and the recorded filter status is undefined.
 Per-target pass rates and distinct-candidate yield, which the claim is stated
 in terms of, are therefore not reported; what is reported is the cost the runs
-incurred against the candidates they produced. Two backbones per target and
+incurred against the candidates they produced, in Figure~\ref{fig:yield}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{../results/evaluation/rfab_compute_yield.pdf}
+\caption{Candidates produced against recorded model-process time, counting a
+candidate once its RF2 prediction was accepted. The horizontal axis is wall
+time, not measured GPU-hours, and acceptance here is completion, not a success
+threshold.}
+\label{fig:yield}
+\end{figure}
+
+\noindent The accumulation is close to linear, so the cost of a candidate did
+not vary much across targets despite the antigen crops spanning 47 to 300
+residues. Two backbones per target and
 condition is too few to estimate a rate in any case. We report no interface
 overlays and no Rosetta interface scores for these candidates. The conclusion we
 draw is narrower than the claim as stated: within an antigen cropped around the
@@ -597,7 +611,7 @@ Design targets are drawn from the SAbDab2 machine learning dataset \href{https:/
 Development data will be used to select scores and calibrate thresholds; held-out test data will be evaluated only after these choices are fixed. Nanobody sequence and CDR clusters will remain within a single split. Experiments testing generalization across targets will also separate antigen families. Structural benchmarks will use structures deposited after documented model training cutoffs where feasible and will be screened for homologous training examples. A recent deposition date alone does not establish that a target is unseen.
 
 \paragraph{Success criteria.}
-Classification performance will be assessed against experimental labels; the completed affinity ranking is reported in Section~\ref{sec:rq2}. A generated candidate will count as an \emph{in silico} success only if it meets thresholds fixed on the development set for design-to-reprediction CDR backbone RMSD, intended hotspot-contact recovery, interface confidence, and steric clashes. Confidence measures will include interchain PAE, CDR pLDDT, and ipTM where available. Final computational assessment will use a predictor excluded from generation and candidate selection.
+Classification performance will be assessed against experimental labels; the completed affinity ranking is reported in Section~\ref{sec:rq2}. A generated candidate will count as an \emph{in silico} success only if it meets thresholds fixed on the development set for design-to-reprediction CDR backbone RMSD, intended hotspot-contact recovery, interface confidence, and steric clashes. Confidence measures will include interchain PAE, CDR pLDDT, and ipTM where available. Final computational assessment uses a predictor excluded from generation and candidate selection; Section~\ref{sec:rq3} reports the generated candidates under that scorer, and records that the success thresholds named here were never fixed.
 
 
 Native-pose metrics such as DockQ will be used only when reconstructing known complexes. Newly generated sequences may adopt valid binding poses that differ from the reference, so similarity to the reference pose will not be required for computational success.
@@ -627,6 +641,38 @@ and crop each antigen to 15\,\AA{} around it. Epitopes average 21 residues
 (range 11--35). Twenty of the 21 pass structural QC; the exception carries a
 2.19\,\AA{} C--N geometry warning that we keep rather than silently repair.
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../results/midterm_figures/Figure1_benchmark.pdf}
+\caption{Composition of the 21-target benchmark: resolution, epitope size, and
+the share of each nanobody region that contacts the antigen.}
+\label{fig:benchmark}
+\end{figure}
+
+\noindent Figure~\ref{fig:benchmark}C measures which part of the nanobody does
+the binding. At the $5\,\text{\AA}$ cutoff, 0.373 of CDRH1 residues, 0.504 of
+CDRH2 and 0.540 of CDRH3 contact the antigen, against 0.048 of the framework.
+The ordering holds at $4\,\text{\AA}$ and $8\,\text{\AA}$ with the same
+separation. Holding the framework fixed and redesigning only the loops, which
+both the redesign and the generation stages do, therefore leaves almost none of
+the observed interface untouched.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../results/midterm_figures/Figure2_cropping.pdf}
+\caption{Antigen size before and after cropping to $15\,\text{\AA}$ around the
+epitope, and the fraction of each antigen retained.}
+\label{fig:cropping}
+\end{figure}
+
+\noindent Cropping is what makes the larger antigens tractable for generation
+and prediction. The full antigens run to a median of 279 residues and the crops
+to 142, retaining 0.585 of the antigen on average
+(Figure~\ref{fig:cropping}). The range is wide: one target retains 0.165 and
+two are small enough that nothing is removed. Because the crop is centred on the
+native epitope, it also bounds what the generation comparison in
+Section~\ref{sec:rq3} can show, a point taken up there.
+
 \paragraph{CDR redesign.} ProteinMPNN redesigns the three heavy-chain CDRs with
 the framework and the antigen held fixed, 16 sequences per target at sampling
 temperature 0.1. CDR positions follow the Chothia definition (H1 26--32,
@@ -650,12 +696,20 @@ Pooled & 0.426 & 0.283 & 0.690 \\
 \end{tabular}
 \end{center}
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{../results/fig3_cdr_recovery.pdf}
+\caption{CDR sequence recovery against the native sequence, one point per
+target, each the mean over that target's 16 designs.}
+\label{fig:recovery}
+\end{figure}
+
 \noindent Each target contributes one value, averaged over its 16 sequences,
 because designs from a single target are not independent. Recovery sits well
 above the 0.05 chance rate, and CDR3 is the hardest region, as expected. The
 separation between regions is small and the per-target distributions overlap
-substantially, so we read this as CDR3 being hardest rather than as a
-monotonic trend.
+substantially (Figure~\ref{fig:recovery}), so we read this as CDR3 being
+hardest rather than as a monotonic trend.
 
 \paragraph{Correctness checks.} Sequence recovery answers none of the three
 research questions. It checks that the redesign stage is wired correctly, and
@@ -685,8 +739,30 @@ its additive antigen term cannot represent sequence-specific mutation effects.
 The four-pair pilot demonstrates execution, not structural validity or binding.
 No comparison of structural score channels on AVIDa pairs was established.
 
-\paragraph{Generation analysis protocol.}
-Ablations will remove hotspot guidance and individual filtering components, and vary sequence sampling depth. Error analysis will distinguish framework distortion, CDR refolding, incorrect binding poses, and steric clashes. We will examine whether failures cluster by target or loop length and report uncertainty across targets and random seeds. Candidate counts will be grouped by backbone to avoid treating closely related sequences as independent evidence.
+\paragraph{Completed RQ2 findings.}
+Of five interface scores, only the count of contacting nanobody residues
+separates from chance agreement with measured affinity, and the count taken
+from the antigen side of the same interface falls below it. The separation
+widens as the required difference in $K_D$ widens, which is the direction a
+real ranking signal would take, and the two counts disagree on the comparisons
+they both score. The evidence is drawn from 24 groups and 49 comparisons
+against database labels that were not read back to their measuring
+publications, so it indicates where to verify rather than what holds.
+
+\paragraph{Completed RQ3 findings.}
+Removing hotspot guidance is the ablation the two sampling conditions already
+constitute, and it changes contact recovery on the designed backbones and under
+the excluded scorer while leaving confidence unchanged. We did not vary
+sequence sampling depth: one sequence was designed per backbone throughout, so
+the trade-off between more backbones and more sequences per backbone is
+untested. Error analysis separates framework distortion, loop refolding,
+displaced binding poses and steric clashes across all 84 candidates. Failures
+do not concentrate in particular targets; every target carries at least one
+failed check on every candidate, and the per-target mean ranges from 1.0 to 2.5
+of the four. Whether failures track loop length cannot be read from these runs,
+because the loop lengths were held fixed across all designs. Candidates are
+counted by backbone and condition rather than individually, and uncertainty is
+reported by resampling targets.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -697,12 +773,27 @@ limit its scientific claims: combining structural channels has not been shown
 to improve experimental binder recognition. Evaluation of generated candidates
 is a separate track and cannot substitute for scores on AVIDa experimental pairs.
 
-We aim to establish which design constraints and screening criteria produce diverse nanobody candidates that consistently recover an intended interface. The project will deliver a reproducible benchmark, an assessment of computational filtering limits, and a shortlist for experimental binding and specificity measurements.
+The affinity and generation tracks each returned a usable answer within a
+narrower scope than the questions were posed in. On deposited complexes,
+affinity ordering is tracked by how much of the nanobody's own surface the
+interface occupies, not by interface extent; the signal is exploratory and
+rests on unverified labels. On the held-out targets, supplying hotspot residues
+improves the epitope contact a design achieves, judged by a predictor excluded
+from generation, while leaving every confidence score unmoved. The same
+dissociation appears in all three tracks: scores that report how certain a model
+is about a structure do not report whether that structure is correct.
+
+Against the three deliverables set out at the start, the benchmark and the
+assessment of filtering limits are in place; the shortlist is not. It required
+success thresholds calibrated on development data, which were never fixed, so
+no candidate was classified as a computational pass. Producing that shortlist,
+and verifying the affinity labels the ranking rests on, are the two steps that
+would turn either track into a screening criterion.
 
 \section{Additional Details}
 \label{sec:additional}
 \subsection{Directions for Going Forward}
-We can develop a candidate-ranking strategy that likely combines structural confidence and inference of geometry, calibrated according to available measured binding data. We can test hotspot guidance from the pipeline and whether, in a computational budget constraint, it is better spent possibly generating more backbones or more sequences per backbone. 
+We can develop a candidate-ranking strategy that likely combines structural confidence and inference of geometry, calibrated according to available measured binding data. Hotspot guidance has now been tested; what remains open under a fixed computational budget is whether it is better spent on more backbones or on more sequences per backbone, since one sequence per backbone was used throughout. 
 
 % Three extensions follow naturally from the planned experiments. First, if combined scoring improves ranking on measured binders, the resulting filter can be applied prospectively to the generated candidates to produce a prioritised shortlist, which is the form in which designs would enter an experimental campaign. Second, the filtering comparison can be repeated on binder classes other than nanobodies, testing whether a ranking function calibrated on one design modality transfers to another; existing meta-analyses of de novo binder design are dominated by mini-binders rather than CDR-loop binders, so this transfer is untested. Third, the generation stage currently conditions on a fixed epitope; conditioning instead on a desired specificity profile, for example requiring contacts on one epitope while avoiding a homologous surface, would address cross-reactivity, which is the failure mode most likely to matter for therapeutic use. Experimental validation of a small number of selected candidates by binding assay remains the decisive next step and is outside the scope of this project.
 
