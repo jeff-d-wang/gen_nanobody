@@ -1,3 +1,5 @@
+> **Historical snapshot (Nov 23).** Superseded by the final report and [PLAN.md](PLAN.md). Several items below were completed or descoped afterwards.
+
 # Task Brief — Final Week Execution Plan
 
 **23 Nov 2026 · final report due 29 Nov · repository status checked 23 Nov**

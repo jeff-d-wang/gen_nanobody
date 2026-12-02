@@ -6,7 +6,7 @@ Pipeline: target structure + epitope hotspots → RFantibody (CDR backbones, fra
 fixed) → ProteinMPNN (CDR sequences) → re-prediction without the designed backbone as
 template → confidence + geometry + Rosetta interface filters → ranked shortlist.
 
-Proposal and report live in [report/](report/) (`main.tex`, sections in [report/sec/](report/sec/)).
+The final report is [report/main.tex](report/main.tex) (build with `latexmk -pdf main.tex` in `report/`).
 
 ## Layout
 
@@ -20,6 +20,7 @@ Proposal and report live in [report/](report/) (`main.tex`, sections in [report/
 | [data/raw/](data/raw/) | untouched downloads (gitignored) | shared |
 | [data/processed/](data/processed/) | splits, cluster representatives, label and $K_D$ tables (gitignored; commit the split CSVs if small) | shared |
 | [runs/](runs/) | per-run outputs and manifest, named by config hash (gitignored) | shared |
+| [rq2_affinity/](rq2_affinity/) | RQ2 affinity-ranking pipeline, results and source tables | C |
 | [results/](results/) | the few tables and figures that go into the report (tracked) | shared |
 
 `runs/` is regenerable and large; `results/` is small and cited by the report. That is the
@@ -35,5 +36,9 @@ Three come straight from the proposal, and breaking them invalidates the experim
 
 ## Status
 
-Midterm due Friday Nov 6. PSC access ends Monday Nov 9, so anything GPU-bound has to run
-before then. See [PLAN.md](PLAN.md) for the schedule and owners. Final report Nov 29.
+Project complete as of Nov 30. Generation, Boltz independent scoring, interface metrics, the
+paired hotspot comparison, RQ1 (AVIDa) and RQ2 (affinity ranking) are done and written up in
+the report. Descoped, and disclosed in the report: threshold calibration on a development set,
+Rosetta interface scoring, the sampling-depth sweep and the shortlist. No compute remains: the
+PSC allocation has ended and the AWS instance is retired and must not be recreated. See
+[PLAN.md](PLAN.md) for the full record.

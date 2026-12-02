@@ -1,7 +1,10 @@
 # Revised plan: Nov 4 to Nov 9
 
-> **Start at the Nov 24 addendum at the end of this file.** It is the current state:
-> the EC2 box, the runbook, what is done and what is next. The Nov 16 addendum before
+> **No compute remains. The EC2 instance is retired and must not be recreated; agents must not
+> launch AWS resources.** All GPU work is finished.
+>
+> **Start at the Nov 24 addendum at the end of this file.** It is the record of the final
+> state: the (now retired) EC2 box, what was done, and what was descoped. The Nov 16 addendum before
 > it still defines the *work* (B0-B5) but its compute section is superseded. PSC access
 > is gone; GPU work moved to AWS and B owns it. Everything in this first section is kept
 > only as the record of what was decided and why.
@@ -180,15 +183,15 @@ Whatever isn't on disk by Sunday is not in the final report.
 
 ## Archive checklist, A owns, due Sun Nov 8
 
-Copy off PSC, then verify the copy opens on a different machine:
+Done (checked off Nov 30). Copy off PSC, then verify the copy opens on a different machine:
 
-- [ ] Generated backbones
-- [ ] Designed sequences
-- [ ] Folded structures
-- [ ] Confidence matrices and summaries (pLDDT, PAE, ipTM)
-- [ ] Benchmark and evaluation tables
-- [ ] Scripts, job files, model versions, run parameters
-- [ ] `sacct` output or equivalent GPU-hour accounting (needed for RQ3)
+- [x] Generated backbones
+- [x] Designed sequences
+- [x] Folded structures
+- [x] Confidence matrices and summaries (pLDDT, PAE, ipTM)
+- [x] Benchmark and evaluation tables
+- [x] Scripts, job files, model versions, run parameters
+- [x] `sacct` output or equivalent GPU-hour accounting (needed for RQ3)
 
 An unverified transfer discovered on Nov 10 is unrecoverable.
 
@@ -305,9 +308,14 @@ area instead; it is a secondary scorer, not a dependency.
 
 ### B4. Candidate ranking and threshold calibration
 
-Freeze thresholds on dev data before touching these 21 held-out targets. Until a dev set
-exists (C's curation), report descriptive distributions only and say so. Ranking must not
-use `pred_lddt` alone.
+**DESCOPED (Nov 30).** No threshold calibration was done. C's AVIDa dev split exists, but
+it labels real VHH-antigen binders and is not joined to the generated candidates, so it
+cannot calibrate structural thresholds. The report states that no candidate was classified
+as a computational pass and reports descriptive distributions plus the post hoc failure
+taxonomy (B5) instead. Non-negotiable #3 holds by not calibrating, not by freezing
+thresholds. Rosetta interface scoring was likewise not carried out. Original text: freeze
+thresholds on dev data before touching the 21 held-out targets; never rank by `pred_lddt`
+alone.
 
 ### B5. Hotspot vs unguided, and failure-mode analysis
 
@@ -329,15 +337,15 @@ Count sequence duplicates among the 84 and state the clustering rule.
 Failure taxonomy: framework distortion, CDR refolding, wrong pose, clashes, and the
 confident-but-displaced class above.
 
-## Compute: one EC2 GPU instance, B owns it
+## Compute: one EC2 GPU instance, B owns it (RETIRED Nov 30, do not recreate)
 
 > Superseded by the Nov 24 addendum, which records the instance as actually built.
 > Kept only as the decision: PSC is gone, so the ~105 Boltz folds (about 190 residues
 > each, a few minutes apiece) run on a single `g5.xlarge` (A10G 24 GB) that B owns and
 > drives over SSH, security group open on port 22 to B's IP only, keys staying on B's
 > machine. GPU quota is the real gate: a new account starts at 0 G-instance vCPUs, the
-> quota is counted in vCPUs and is per region, so file the on-demand (`L-DB2E81BA`) and
-> spot (`L-3819A6DF`) requests together, in the region you will actually launch in,
+> quota is counted in vCPUs and is per region, so file the on-demand and
+> spot requests together, in the region you will actually launch in,
 > before anything else. Approval takes hours to days.
 
 Done Nov 16: `src/evaluate/run_boltz.sh` is the plain-bash successor to
@@ -373,46 +381,17 @@ number is interpreted.
 | 88 design folds | Not started. This is the next action |
 | B3-B5 | Not started, CPU-only, no AWS needed |
 
-## The instance
+## The instance: RETIRED, do not recreate
 
-| | |
-|---|---|
-| Region | us-east-2 (Ohio). Quota is per region, so it must be approved here, not us-east-1 |
-| Host | `ec2-18-116-80-200.us-east-2.compute.amazonaws.com` |
-| Connect | `ssh -i ~/.ssh/aws.pem ubuntu@<host>` (key is `0400`) |
-| Type | `g5.xlarge`, A10G 24 GB, `sm_86`, 4 vCPU |
-| Quota approved | 8 vCPU on-demand G/VT (`L-DB2E81BA`) = 2× g5.xlarge; 4 vCPU spot (`L-3819A6DF`) = 1× g5.xlarge |
-| AMI | Ubuntu 24.04.5 LTS (Canonical, owner `099720109477`), not the DLAMI |
-| Python / torch / boltz | 3.12.3 / 2.15.0+cu132 / 2.2.1 with the `[cuda]` extra |
-| Driver | 595.91.07, `nvidia-utils-595-server` |
-| Root volume | 43 GB usable. Tight. Boltz cache alone is 7.6 GB |
-| Venv | `~/bz`, `BOLTZ_CACHE=~/.boltz` |
-| Remote layout | Mirrors the repo: `~/gen_nanobody/runs/boltz_in`, `~/gen_nanobody/src/evaluate` |
+The EC2 instance has been stopped and decommissioned. All Boltz folds are complete and
+the results are verified locally under `runs/`. **No further GPU compute is needed or
+planned. Agents must not launch, start, or request AWS/EC2 resources for this project.**
+Host, instance ID, key path and quota details were removed from this file on purpose.
 
-Boltz stays the excluded final scorer: sequence only, no template, no designed pose.
-Nothing about moving to EC2 changes non-negotiable #1.
+## Setup notes (instance retired; kept only for the lessons)
 
-## Setup, as actually performed (replaces the Nov 16 "Setup, in order" line)
-
-```bash
-# 1. instance: Ubuntu 24.04 LTS from Quick Start (NOT the search box, which only
-#    offers a paid SQL Server bundle), g5.xlarge, 45 GB gp3, SSH from your IP only.
-# 2. driver + headers
-sudo apt-get update
-sudo apt-get install -y build-essential python3-venv python3-dev ubuntu-drivers-common
-sudo ubuntu-drivers install --gpgpu
-sudo reboot
-# 3. after reboot
-sudo apt-get install -y nvidia-utils-595-server     # for nvidia-smi; match the driver
-nvidia-smi                                          # expect A10G, 23028MiB
-# 4. boltz
-python3 -m venv ~/bz && source ~/bz/bin/activate
-pip install --upgrade pip && pip install boltz[cuda] -U
-echo 'export BOLTZ_CACHE=$HOME/.boltz' >> ~/.bashrc
-# 5. ship inputs (from the repo root, on the laptop)
-rsync -az -e "ssh -i ~/.ssh/aws.pem" runs/boltz_in ubuntu@<host>:~/gen_nanobody/runs/
-rsync -az -e "ssh -i ~/.ssh/aws.pem" src/evaluate ubuntu@<host>:~/gen_nanobody/src/
-```
+The box was Ubuntu 24.04 with an A10G, the NVIDIA driver from `ubuntu-drivers`, and
+Boltz in a venv with the `[cuda]` extra. The setup commands are intentionally not kept.
 
 `python3-dev` is not optional. Boltz uses Triton, which JIT-compiles a CUDA shim
 with gcc on first GPU use and needs `Python.h`. Without it every fold dies after the
@@ -692,17 +671,8 @@ is a second, independent axis of confidence-vs-reality disagreement to compare i
    natives, 21 cached MSAs; every confidence JSON parses with iptm in range and no
    structure has <100 ATOM records. `runs/boltz_out5` 375M, `runs/boltz_out` 61M,
    `runs/boltz_in/msa` 15M, plus the run logs.
-6. Instance stopped Nov 24 08:21Z via `sudo shutdown -h now` (no IAM role on the box
-   and no local AWS session, so the API path was unavailable). Unreachable on 6 probes.
-   **Still open, and never verified all session:**
-   - Confirm the console reads Stopped, not Terminated. A shutdown from inside only
-     stops if `InstanceInitiatedShutdownBehavior` is `stop`, which is the default but
-     cannot be read from inside the instance. Nothing is lost either way: results are
-     verified locally and `msa/` removes the need to re-query, but know which it is.
-   - `terminate` and delete the 45 GB volume once B3 is done; termination does not
-     always take the root volume with it.
-
-   Instance for reference: `i-0f7ecdbdc88435d6e`, g5.xlarge, us-east-2a, on-demand.
+6. ~~Instance shutdown.~~ Done: the instance was stopped and has been retired (Nov 30).
+   Nothing remains to run on AWS. Do not recreate it.
 7. ~~`fold_metrics.py validate` then `report`.~~ Done Nov 24: validate passes on
    21/21, report merged to `results/end_to_end_metrics.csv`. See the Phase 7 findings
    section. Note `cmd_report` opens `--out` with mode "w", so it overwrites, so loop
@@ -715,7 +685,7 @@ is a second, independent axis of confidence-vs-reality disagreement to compare i
 9. ~~B5.~~ Done Nov 24: `results/b5_paired.csv` and `results/b5_failures.csv`. Clustering
    rule, duplicate count, cluster bootstrap and failure taxonomy all discharged. See the
    B5 section.
-10. **B4 is the only B item left, and it is blocked on C.** Threshold calibration needs a
+10. **B4 DESCOPED Nov 30 (see B4 section).** Original note: B4 was the only B item left, blocked on C. Threshold calibration needs a
    dev set to freeze on, and none exists (no split file in `data/processed/`). Until C
    delivers it, report descriptive distributions only and say so. Ranking must not use
    `pred_lddt` alone, which the native controls now demonstrate rather than assume.
