@@ -1,253 +1,135 @@
-# Poster content
+# Poster content and layout
 
-What to put on the conference poster, written for a general scientific audience.
-Every number here comes from `report/main.tex`. Figures are in `results/poster/`,
-regenerate with `python3 src/evaluate/make_poster_figures.py`.
+Use three columns, read top to bottom and then left to right. The poster presents an evaluation of targeted nanobody design: whether hotspot guidance improves predicted epitope contacts, and whether computational scores support candidate selection. RQ1 and RQ2 test selection against experimental labels; RQ3 tests generation computationally. These are separate sources of evidence.
 
-## The one sentence
+All scientific claims and numbers below follow `report/main.tex`. Layout and figure instructions are preparation notes, not poster copy.
 
-Everything on the poster supports this:
+## Title and authors
 
-> Telling the design software which part of the target to aim at makes the designs
-> land closer to that spot (0.140 to 0.203, 21 targets, p = 0.034, judged by a model
-> that took no part in making them). The confidence scores never noticed the
-> difference. The designs fold the way they were drawn and bind in the wrong place.
+Targeted de novo nanobody design through backbone generation and sequence optimization
 
-Put it under the title in large type.
+Aidan Jan, Charlie Yang, Jeffery Wang · Carnegie Mellon University
 
-## Layout, A0 landscape, four columns
+## Three-column layout
 
-| Column | Blocks |
-|---|---|
-| 1 | What we set out to do, the pipeline, the test set |
-| 2 | Main result: does aiming help, and does it survive an outside check |
-| 3 | Can confidence pick the good ones, and what goes wrong |
-| 4 | Two side studies, what we left undone, conclusion |
+| Left column | Middle column | Right column |
+|---|---|---|
+| Introduction and research questions | Results: hotspot-conditioned generation (RQ3) | Results: binder recognition (RQ1) |
+| Methods and pipeline diagram | Paired epitope-recovery plot | Results: affinity ranking (RQ2) |
+| Experimental design | Confidence-correlation plot and native controls | Discussion, limitations and conclusion |
 
-Columns 2 and 3 are both the main experiment. That is the right balance: it is the
-only part of the project with a controlled comparison and an independent check.
+Use one pipeline diagram and two data plots. Give the paired generation comparison the most space. Put references and a link to the report in a narrow footer. A separate abstract would repeat the introduction and conclusion.
 
-## Column 1
+## Left column: introduction and methods
 
-### What we were trying to do
+### Introduction
 
-Nanobodies are small antibody fragments from camels and llamas. They are easy to
-produce and small enough to reach places a full antibody cannot, which makes them
-attractive for diagnostics and therapeutics.
+Nanobody design requires a sequence that retains the antibody fold and forms an interface at the intended epitope. We evaluated an existing structure-based design pipeline and asked whether its computational scores provide evidence for selecting candidates.
 
-We wanted to design new ones from scratch against a chosen patch on a target protein.
-Two sentences of setup, no more:
+### Research questions
 
-> Software can now propose a protein shape that fits a target, and separately propose
-> an amino acid sequence that should fold into that shape. Neither step guarantees the
-> other. We built the full chain and asked a simple question: when we check the result
-> with a model that had nothing to do with making it, does the design still reach the
-> patch we aimed at?
+- RQ1: Can scores distinguish experimentally labeled binders from nonbinders in AVIDa-hIL6?
+- RQ2: Do interface geometry scores reproduce measured affinity rankings?
+- RQ3: Does hotspot conditioning improve recovery of the intended epitope after independent structure prediction?
 
-### The pipeline
+### Design pipeline
 
-Redraw the flow as five boxes:
+Draw the completed workflow with these labels:
 
-1. Target structure plus a chosen patch (the epitope) and four highlighted residues on it (the hotspots)
-2. RFantibody: generate loop shapes and a binding pose
-3. ProteinMPNN: write sequences for those loops
-4. Re-prediction inside the pipeline
-5. Boltz: fold the sequence on its own and measure what it touches
+Target structure + epitope hotspots → RFantibody backbone generation → ProteinMPNN CDR sequence design → RF2 reprediction within the pipeline → independent Boltz prediction → geometry and confidence evaluation.
 
-Two things must be visible in the drawing.
+Keep the framework fixed and redesign the complementarity-determining regions (CDRs). Boltz predicts complexes without the generated backbone or docking pose as a template. It was never used during generation or candidate selection.
 
-Mark the Boltz box clearly. It never saw a designed shape, a pose, or any prediction
-from inside the pipeline. It only ever received sequences. That is what makes it an
-honest check rather than the pipeline grading its own work.
+In the diagram, separate Boltz evaluation visually from the RFantibody pipeline. Show only executed stages; describe omitted work under limitations.
 
-Grey out two boxes that were planned and never ran: energy scoring of the interfaces,
-and the ranked shortlist at the end. Label them "planned, not run". A reviewer who sees
-them greyed out will trust the rest more than one who finds out later.
+### Experimental design
 
-### The test set
+For RQ3, we used 21 SAbDab2 targets, one representative per held-out cluster, with a 2023 deposition-date cutoff. A recent deposition date alone does not establish that a target was unseen during model training.
 
-- 21 targets, each a known nanobody bound to a known protein, all deposited after the
-  models' training data was collected
-- One structure per family, so no family is represented twice
-- The binding patch is the set of target residues within 5 Å of the real nanobody,
-  21 residues on average, ranging from 11 to 35
+Each target received hotspot-conditioned and unguided generation with matched seeds and settings: two backbones per condition and one sequence per backbone, producing 84 candidates. Both conditions used the same antigen cropped around the native epitope. The unguided condition omitted the four hotspot residues; it did not search the intact antigen surface.
 
-Use panel C of `results/midterm_figures/Figure1_benchmark.pdf`. It shows that in real
-complexes the three loops do nearly all the binding (0.373, 0.504 and 0.540 of their
-residues touch the target) and the rigid scaffold does almost none (0.048). That is why
-we redesign only the loops. Panels A and B can go.
+Epitope recovery is the fraction of native epitope residues contacted within 5 Å in the predicted complex. We averaged candidates within each target and condition, then compared the conditions as paired target-level outcomes. Native complexes were predicted under the same settings as controls.
 
-## Column 2, the main result
+## Middle column: generation results (RQ3)
 
-### Does aiming help
+### Hotspot conditioning increased predicted epitope recovery
 
-Figure: `results/poster/poster_fig1_hotspot_paired.pdf`
+Under independent Boltz prediction, mean epitope recovery was 0.203 with hotspots and 0.140 without them (21 paired targets; two-sided signed-rank p = 0.034). No confidence measure differed detectably between conditions.
 
-One line per target, each connecting what that target achieved without hotspots to what
-it achieved with them. Averages 0.140 and 0.203, p = 0.034 from a paired test.
+Use `results/poster/poster_fig1_hotspot_paired.pdf` as the basis for the main plot. Replace its title with "Epitope recovery after Boltz prediction" and its vertical-axis label with "Fraction of native epitope residues contacted". Label the conditions "Unguided" and "Hotspot-conditioned". Keep individual target pairs and the condition means; avoid a large headline or oversized p-value inside the plot.
 
-Suggested caption:
+Caption:
 
-> Each line is one target. "Share of the intended site contacted" is the fraction of the
-> real binding patch that the design actually touches once an independent model folds it.
-> Real nanobodies score 0.503 under the same model, so the aimed designs reach about two
-> fifths of what the scorer manages on a complex that genuinely works.
+> Each line connects target-level means under the two generation conditions. Boltz was excluded from generation and selection. The dashed reference marks mean native-complex recovery (0.503), not a success threshold. Both conditions used antigen crops centered on the native epitope.
 
-### Does the benefit survive an outside check
+### Confidence showed no clear ranking signal within targets
 
-Figure: `results/poster/poster_fig2_where_the_signal_survives.pdf`
+Pooled confidence-contact associations weakened when evaluated within individual targets. With only four candidates per target, we found no clear evidence that confidence ranked candidates by epitope recovery.
 
-Three pairs of bars. The benefit is large in the shape the generator drew (0.190 against
-0.058), invisible when a model inside the pipeline re-checks it (0.539 against 0.594),
-and present again under the held-out model (0.203 against 0.140).
+Use `results/poster/poster_fig4_confidence_is_not_placement.pdf` as the basis for the second plot. Title it "Confidence and epitope recovery". Label the horizontal axis "Spearman correlation" and the series "Pooled candidates" and "Mean within-target correlation". Retain all three measures and their target-bootstrap intervals, using the report's precision:
 
-Say plainly why the middle pair is shaded out: that model is part of the pipeline, so it
-is not independent evidence either way.
+| Confidence measure | Pooled estimate [95% interval] | Within-target mean [95% interval] |
+|---|---|---|
+| CDR pLDDT | 0.373 [0.12, 0.55] | -0.05 [-0.32, 0.22] |
+| Framework pLDDT | 0.320 [0.07, 0.52] | 0.09 [-0.17, 0.36] |
+| ipTM | 0.266 [-0.06, 0.54] | 0.05 [-0.23, 0.33] |
 
-If you narrow the question to just the four highlighted residues rather than the whole
-patch, aiming still wins on the generated shape, 0.268 against 0.071, and the difference
-under the independent model is not clear, 0.232 against 0.155.
+This table supplies figure labels; do not also place it beside the plot.
 
-### How good is the referee
+Caption:
 
-This belongs here rather than in a footnote. We folded all 21 real complexes with the
-same independent model. It reproduced the known interface on 8 of them. On that smaller,
-more trustworthy set the result points the same way, 0.183 against 0.125, though with
-less certainty (p = 0.063).
+> Intervals resample whole targets. Pooled estimates use 21 targets; within-target estimates use 18 with variation in epitope recovery. All within-target intervals include zero. These results do not establish that confidence has no ranking value in larger samples.
 
-That is itself worth saying out loud:
+### Native controls and geometry
 
-> Current structure predictors reproduce a known nanobody interface about a third of the
-> time in our hands. Anyone scoring designs this way should check their referee first.
+Boltz recovered 0.503 of the native epitope on average and met the native-interface stability criterion on 8 of 21 targets. On those 8 targets, conditioned and unguided recovery was 0.183 and 0.125 (p = 0.063). This limits how strongly design quality can be inferred from the predictor.
 
-## Column 3, can confidence pick the good ones
+Framework and CDR geometry were reproduced more closely than the designed docking pose. Post hoc diagnostics flagged displaced poses in 81 of 84 candidates. These diagnostics were not calibrated success criteria.
 
-### The short answer
+## Right column: experimental-label results and discussion
 
-Figure: `results/poster/poster_fig4_confidence_is_not_placement.pdf`
+### Binder recognition (RQ1)
 
-Prediction software reports confidence scores, and it is tempting to use them to pick
-which designs to make in the lab. Across targets, confidence does line up with hitting
-the intended site (0.37, 0.32 and 0.27 for the three scores). Within a single target,
-where the choice actually gets made, it does not (-0.05, 0.09 and 0.05, all intervals
-straddling zero).
+We evaluated a sequence-only classifier on AVIDa-hIL6, containing 573,891 experimental pairs. Related VHH sequences and all their antigen-variant measurements stayed in the same split. This tests new VHH clusters against known antigen variants.
 
-Plain version for the poster:
+| Test metric | Estimate | 95% component-bootstrap interval |
+|---|---|---|
+| Average precision | 0.008754 | [0.004503, 0.015501] |
+| AUROC | 0.708768 | [0.647894, 0.780808] |
+| Prevalence | 0.003555 | [0.001610, 0.006348] |
 
-> Confidence tells you which targets are easy. It does not tell you which of your designs
-> for one target is the good one, and that is the question you need answered.
+None of the top 100 experimental pairs had a positive label. A four-pair RF2 pilot produced problematic interchain contacts, so the structural-score comparison was not completed. The sequence baseline does not establish the performance of the design pipeline on binding labels.
 
-Back it with the count: 28 of the 84 designs look confident while touching little or none
-of the intended patch. 19 of those touch none of it at all.
+### Affinity ranking (RQ2)
 
-Aiming also leaves confidence untouched. No confidence score separates the two conditions
-on any set of structures.
+We evaluated five interface geometry scores on 407 deposited complexes from ANDD. Comparisons required at least threefold separation in database K_D values, giving 49 comparisons across 24 antigen/citation groups, weighted equally.
 
-### What goes wrong
+Only contacting nanobody residues had an agreement interval above chance: 0.690 [0.537, 0.826]. Contacting antigen residues gave 0.455 [0.269, 0.648]. These are 95% intervals from 10,000 whole-group bootstrap draws. The antigen-side result does not establish below-chance performance.
 
-Figure: `results/poster/poster_fig5_what_goes_wrong.pdf`
+This analysis is exploratory. Affinity labels were not verified against the measuring publications, and citation groups do not establish comparable assay conditions. Results from deposited complexes do not establish ranking performance on generated candidates.
 
-Then the geometry, which explains the whole picture in two numbers:
+### Limitations
 
-| What we measured | Result |
-|---|---|
-| Does the rigid scaffold come out as drawn | Yes, 0.41 and 0.42 Å off |
-| Do the designed loops come out as drawn | Mostly, 1.59 and 1.43 Å off |
-| Does the nanobody sit where it was designed to sit | No, 38.0 and 46.3 Å off |
-
-One sentence covers it:
-
-> The sequences encode the fold we designed. They do not encode the position we designed.
-
-Two of the 84 avoid every problem on this list. Say in the same breath that they passed a
-check we wrote after the fact, not a standard we set in advance, so neither is a success
-in the sense we originally defined.
-
-## Column 4
-
-### Side study one, telling binders from non-binders
-
-We used a public dataset of roughly 574,000 lab-measured nanobody and antigen pairs,
-split so that similar sequences never appear on both sides of the split.
-
-A sequence-only model reached an AUROC of 0.709, which sounds respectable, and an average
-precision of 0.00875 against a background rate of 0.00355, which does not. None of its top
-100 picks was a real binder. The headline is the gap between those two numbers, and it is
-worth one line on the poster:
-
-> A score can look good on a summary statistic and still put nothing useful at the top of
-> the list, which is the only part of the list anyone screens.
-
-We intended to add structural scores to this comparison and stopped: a small pilot produced
-geometry we did not trust. The structural version of this question is unanswered.
-
-### Side study two, ranking by strength
-
-Using 407 published nanobody and antigen structures with measured binding strengths, we
-asked whether simple shape measurements of the interface rank the stronger binder above
-the weaker one.
-
-Figure: `results/poster/poster_fig3_affinity_agreement.pdf`
-
-Of five measurements, one beats chance: the number of nanobody residues touching the
-antigen, correct on 0.690 of 49 comparisons. Counting the same interface from the antigen
-side instead does worse than chance at 0.455. The difference between the two, compared
-within each group, is 0.235 with an interval of [0.077, 0.410].
-
-Keep it honest in the same block: these are database labels we did not check against the
-original papers, and 49 comparisons is a small basis. It points at where to look next
-rather than settling anything.
-
-### What we did not do
-
-Give this its own box. It reads as rigor, not weakness.
-
-- We never set pass or fail thresholds on a development set, so no design was ever
-  classified as a computational success, and we report no pass rates
-- We computed no interface energy scores anywhere, so the planned comparison of scoring
-  methods was never completed on any part of the project
-- We produced no ranked shortlist, because it needed those thresholds
-- We wrote one sequence per generated shape and never varied that, so we cannot say
-  whether the budget is better spent on more shapes or more sequences each
-- Reported cost is wall clock time, not GPU hours
+No threshold calibration, Rosetta scoring, sampling-depth sweep or ranked shortlist was completed. No candidate was classified as a computational pass. RQ3 cost is recorded model-process wall time, not GPU-hours. The cropped-antigen comparison does not establish performance on intact targets.
 
 ### Conclusion
 
-> Aiming the generator at a chosen patch measurably improves where its designs land, and
-> an independent model agrees. Confidence scores do not improve with it and cannot tell
-> you which design reached its target. The designs reproduce the fold we drew and not the
-> position we drew it in, which is where the next round of work has to go.
->
-> None of these sequences has been tested in a laboratory. Nothing here shows that any of
-> them binds anything.
+Hotspot conditioning improved predicted epitope recovery in the cropped-target comparison. Independent reprediction frequently displaced the designed pose, and confidence showed no clear within-target ranking signal at this sample size. Experimental-label analyses did not establish a calibrated selection method for generated candidates.
 
-Two next steps, no more: set pass or fail thresholds on a development set so designs can
-actually be ranked, and check the measured binding strengths behind the ranking study
-against their original publications.
+Generated sequences were not tested experimentally. Predicted contacts and in-silico success do not demonstrate binding. Further selection work requires development-set calibration and verification of the affinity labels; claims of binding require experiments on the generated sequences.
 
-## Things to keep off the poster
+## Figure preparation and omissions
 
-Do not write "binders", "hits", "successes", "validated", or "candidates against target X"
-for anything generated here. Everything measured is contact with an intended patch in a
-predicted structure, which is not binding.
+The existing figure files need the title and label revisions above before poster use. This document specifies those changes; it does not modify the images.
 
-Do not quote "2 of 84 passed" without the qualifier in the same sentence. It is the most
-quotable number on the poster and the easiest to misread.
+Use plain scientific labels, a white background, consistent type sizes and restrained color. Keep uncertainty visible. Put interpretation in adjacent text rather than embedding slogans in each chart. Use conventional boxes and arrows for the pipeline, without decorative protein images or generated molecular illustrations.
 
-Do not call the contact numbers a success rate. There is no threshold behind them.
+Keep the paired plot and correlation plot. The RQ1 table and RQ2 paragraph provide their essential results without additional charts. Leave the following in the report or supporting material:
 
-Do not describe the independent model's agreement as validation. It agrees with the
-direction of one comparison on 21 targets.
+- `results/poster/poster_fig2_where_the_signal_survives.pdf`: the comparison across structure sets requires additional explanation of predictor roles and atom definitions.
+- `results/poster/poster_fig3_affinity_agreement.pdf`: the full score comparison is useful supporting material; the poster reports the principal result and its uncertainty in text.
+- `results/poster/poster_fig5_what_goes_wrong.pdf`: the failure categories overlap and require post hoc definitions. One sentence on displaced poses is sufficient here.
+- `results/midterm_figures/Figure1_benchmark.pdf` and CDR sequence-recovery plots: benchmark composition and implementation checks are secondary to the research questions.
+- Compute-yield and cropping plots: describe the crop in methods and the accounting boundary in limitations.
 
-## Figure files
-
-| File | Goes in | Shows |
-|---|---|---|
-| `results/poster/poster_fig1_hotspot_paired.pdf` | Column 2 | Per-target paired result, 0.140 to 0.203 |
-| `results/poster/poster_fig2_where_the_signal_survives.pdf` | Column 2 | Where the benefit appears and where it does not |
-| `results/poster/poster_fig3_affinity_agreement.pdf` | Column 4 | Which shape measure ranks binding strength |
-| `results/poster/poster_fig4_confidence_is_not_placement.pdf` | Column 3 | Confidence across targets against within one |
-| `results/poster/poster_fig5_what_goes_wrong.pdf` | Column 3 | Failure counts across the 84 designs |
-| `results/midterm_figures/Figure1_benchmark.pdf` | Column 1 | Panel C only: the loops do the binding |
-
-Each has a matching `.png` for drafting.
+Copy bibliographic details from the final report for RFantibody, ProteinMPNN, Boltz, AVIDa-hIL6, SAbDab2 and ANDD. Link the full report for complete methods and results.
